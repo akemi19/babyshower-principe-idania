@@ -200,6 +200,7 @@ button { -webkit-tap-highlight-color: transparent; }
 .detail-row span { color: #98612e; font: 700 14px Georgia, serif; letter-spacing: 1.6px; }
 .detail-row strong { color: #553e2d; font: 500 clamp(19px, 4.9vw, 23px) "Loma", "Bitstream Charter", Georgia, serif; }
 .detail-row small { color: #765a40; font: 15px Georgia, serif; }
+.detail-row strong.coordinates { overflow-wrap: anywhere; font-size: clamp(15px, 4vw, 19px); font-variant-numeric: tabular-nums; }
 .dotted-line { height: 2px; width: 90%; margin: 1px auto; background-image: radial-gradient(circle, #806047 1px, transparent 1.6px); background-size: 7px 2px; }
 .map-button { display: inline-block; margin: 5px auto 0; padding: 11px 16px; border-radius: 2px; color: #fff9df; background: #a76e2c; text-decoration: none; font-size: 12px; letter-spacing: .3px; }
 .countdown { display: grid; grid-template-columns: repeat(4, 1fr); margin: 20px auto 17px; max-width: 350px; }
