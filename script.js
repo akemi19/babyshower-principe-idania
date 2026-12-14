@@ -41,11 +41,13 @@ let audioContext;
 let musicTimer;
 let musicPlaying = false;
 let masterGain;
+let musicUnavailable = false;
 
 const melody = [
-  [392, .45], [440, .45], [523.25, .75], [440, .45], [392, .65],
-  [349.23, .45], [392, .45], [440, .75], [392, .45], [329.63, .85],
-  [349.23, .45], [392, .45], [440, .65], [523.25, .65], [440, .9]
+  [392, .48], [440, .48], [523.25, .78], [493.88, .45], [440, .68],
+  [392, .48], [349.23, .48], [392, .8], [440, .48], [523.25, .72],
+  [587.33, .48], [523.25, .48], [440, .78], [392, .48], [349.23, .95],
+  [392, .48], [440, .48], [493.88, .78], [440, .48], [392, .9]
 ];
 
 function playMelody() {
@@ -56,49 +58,99 @@ function playMelody() {
   melody.forEach(([frequency, length]) => {
     const oscillator = audioContext.createOscillator();
     const noteGain = audioContext.createGain();
-    oscillator.type = "sine";
+    oscillator.type = "triangle";
     oscillator.frequency.value = frequency;
     noteGain.gain.setValueAtTime(.0001, start + offset);
-    noteGain.gain.exponentialRampToValueAtTime(.07, start + offset + .045);
+    noteGain.gain.exponentialRampToValueAtTime(.045, start + offset + .07);
     noteGain.gain.exponentialRampToValueAtTime(.0001, start + offset + length);
     oscillator.connect(noteGain);
     noteGain.connect(masterGain);
     oscillator.start(start + offset);
     oscillator.stop(start + offset + length + .04);
+
+    const harmony = audioContext.createOscillator();
+    const harmonyGain = audioContext.createGain();
+    harmony.type = "sine";
+    harmony.frequency.value = frequency / 2;
+    harmonyGain.gain.setValueAtTime(.0001, start + offset);
+    harmonyGain.gain.exponentialRampToValueAtTime(.012, start + offset + .12);
+    harmonyGain.gain.exponentialRampToValueAtTime(.0001, start + offset + length);
+    harmony.connect(harmonyGain);
+    harmonyGain.connect(masterGain);
+    harmony.start(start + offset);
+    harmony.stop(start + offset + length + .04);
+
     offset += length + .12;
   });
 
   musicTimer = window.setTimeout(playMelody, (offset + .3) * 1000);
 }
 
-musicButton.addEventListener("click", async () => {
+function updateMusicButton() {
+  musicButton.classList.toggle("playing", musicPlaying);
+  musicButton.setAttribute("aria-pressed", String(musicPlaying));
+  musicButton.setAttribute("aria-label", musicPlaying ? "Pausar música" : "Escuchar melodía de cuna");
+  musicButton.querySelector(".music-label").textContent = musicPlaying ? "Pausar melodía" : "Toca para escuchar";
+}
+
+async function startMusic() {
+  if (musicPlaying || musicUnavailable) return;
   if (!audioContext) {
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
     if (!AudioContextClass) {
-      showToast("Tu navegador no admite música de fondo.");
+      musicUnavailable = true;
+      musicButton.querySelector(".music-label").textContent = "Música no disponible";
       return;
     }
     audioContext = new AudioContextClass();
     masterGain = audioContext.createGain();
-    masterGain.gain.value = .3;
+    masterGain.gain.value = .0001;
     masterGain.connect(audioContext.destination);
   }
 
-  musicPlaying = !musicPlaying;
-  musicButton.classList.toggle("playing", musicPlaying);
-  musicButton.setAttribute("aria-pressed", String(musicPlaying));
-  musicButton.setAttribute("aria-label", musicPlaying ? "Pausar música" : "Activar música");
-  musicButton.querySelector(".music-label").textContent = musicPlaying ? "Pausar" : "Música";
-
-  if (musicPlaying) {
-    masterGain.gain.setTargetAtTime(.3, audioContext.currentTime, .08);
+  try {
     await audioContext.resume();
-    playMelody();
-  } else {
-    window.clearTimeout(musicTimer);
-    masterGain.gain.setTargetAtTime(.0001, audioContext.currentTime, .05);
+  } catch {
+    updateMusicButton();
+    return;
   }
+
+  if (audioContext.state !== "running") {
+    updateMusicButton();
+    return;
+  }
+  musicPlaying = true;
+  masterGain.gain.setTargetAtTime(.3, audioContext.currentTime, .18);
+  updateMusicButton();
+  playMelody();
+}
+
+function stopMusic() {
+  if (!musicPlaying || !audioContext) return;
+  musicPlaying = false;
+  window.clearTimeout(musicTimer);
+  masterGain.gain.setTargetAtTime(.0001, audioContext.currentTime, .08);
+  updateMusicButton();
+}
+
+musicButton.addEventListener("click", () => {
+  if (musicPlaying) stopMusic();
+  else startMusic();
 });
+
+window.addEventListener("load", () => {
+  if (navigator.userActivation?.isActive) startMusic();
+}, { once: true });
+
+function startMusicOnFirstGesture(event) {
+  if (event.target?.closest?.("#musicButton")) return;
+  startMusic();
+  document.removeEventListener("pointerdown", startMusicOnFirstGesture);
+  document.removeEventListener("keydown", startMusicOnFirstGesture);
+}
+
+document.addEventListener("pointerdown", startMusicOnFirstGesture);
+document.addEventListener("keydown", startMusicOnFirstGesture);
 
 let toastTimer;
 function showToast(message) {
@@ -109,7 +161,7 @@ function showToast(message) {
 }
 
 document.getElementById("rsvpButton").addEventListener("click", () => {
-  const message = "¡Hola, Idania! Confirmo mi asistencia al Baby Shower de tu pequeño príncipe el sábado 26 de diciembre. ¡Gracias por invitarme!";
+  const message = "¡Hola, Idania! Con mucha alegría confirmo mi asistencia al Baby Shower de tu pequeño tesorito, el sábado 26 de diciembre. ¡Gracias de corazón por invitarme!";
   const url = `https://wa.me/?text=${encodeURIComponent(message)}`;
   window.open(url, "_blank", "noopener,noreferrer");
 });
@@ -133,8 +185,8 @@ document.getElementById("photoUpload").addEventListener("change", (event) => {
 
 document.getElementById("shareButton").addEventListener("click", async () => {
   const shareData = {
-    title: "Baby Shower del pequeño príncipe",
-    text: "¡Te invito al Baby Shower del pequeño príncipe de Idania Ruiz Zamora! Sábado 26 de diciembre de 2026.",
+    title: "Una dulce bienvenida para el tesorito de Idania",
+    text: "¡Acompáñanos a celebrar la llegada del pequeño príncipe de Idania Ruiz Zamora! Sábado 26 de diciembre de 2026, con mucho amor.",
     url: window.location.href
   };
   try {
